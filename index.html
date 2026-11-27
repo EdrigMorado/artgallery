@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en-US">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+
+    <meta name="description"
+          content="Explore artworks from world-class museums and discover your favorite pieces.">
+
+    <meta name="author" content="Edgar Garcia Morado">
+
+    <title>Explore Artworks | artGallery</title>
+
+    <link rel="stylesheet" href="./css/styles.css">
+
+    <script type="module" src="./js/main.js"></script>
+</head>
+
+<body>
+
+    <header id="site-header"></header>
+
+    <main>
+
+        <section class="gallery-intro">
+            <h1>Explore Artworks</h1>
+            <p>Discover artworks from world-class museums.</p>
+        </section>
+
+        <section class="gallery-controls"
+                 aria-label="Search and filter artworks">
+
+            <form id="search-form" role="search">
+
+                <label for="search-input">Search artworks</label>
+
+                <input
+                    type="search"
+                    id="search-input"
+                    name="search"
+                    placeholder="Search artworks, artists or keywords">
+
+                <button type="submit">Search</button>
+
+            </form>
+
+            <div class="filters">
+
+                <div>
+                    <label for="museum-filter">Museum</label>
+
+                    <select id="museum-filter">
+                        <option value="all">All Museums</option>
+                        <option value="met">Metropolitan Museum of Art</option>
+                        <option value="cleveland">Cleveland Museum of Art</option>
+                    </select>
+                </div>
+
+                <div>
+                    <label for="category-filter">Category</label>
+
+                    <select id="category-filter">
+                        <option value="all">All Categories</option>
+                        <option value="painting">Paintings</option>
+                        <option value="sculpture">Sculptures</option>
+                        <option value="drawing">Drawings</option>
+                        <option value="print">Prints</option>
+                    </select>
+                </div>
+
+                <div>
+                    <label for="sort-filter">Sort by</label>
+
+                    <select id="sort-filter">
+                        <option value="title-asc">Title (A-Z)</option>
+                        <option value="title-desc">Title (Z-A)</option>
+                        <option value="year-asc">Oldest First</option>
+                        <option value="year-desc">Newest First</option>
+                    </select>
+                </div>
+
+            </div>
+
+        </section>
+
+        <section class="gallery-section">
+
+            <h2>Artworks</h2>
+
+            <p id="gallery-status" role="status"></p>
+
+            <div id="artwork-gallery" class="artwork-grid"></div>
+
+            <button id="load-more" type="button" hidden>
+                Load More
+            </button>
+
+        </section>
+
+    </main>
+
+    <footer id="site-footer"></footer>
+
+    <noscript>
+        <p>Please enable JavaScript to explore artGallery.</p>
+    </noscript>
+
+</body>
+</html>
