@@ -1,9 +1,19 @@
+// ============================================
+// API ENDPOINTS
+// ============================================
+
 // Metropolitan Museum of Art API endpoints.
 const MET_BASE_URL = "https://collectionapi.metmuseum.org/public/collection";
 
 const MET_SEARCH_URL = `${MET_BASE_URL}/v1.1/search`;
 const MET_OBJECTS_URL = `${MET_BASE_URL}/v1/objects`;
 
+// Cleveland Museum of Art API endpoint.
+const CLEVELAND_BASE_URL = "https://openaccess-api.clevelandart.org/api/artworks";
+
+// ============================================
+// SHARED UTILITIES
+// ============================================
 
 // Fetches and parses JSON data from an API.
 async function fetchJSON(url) {
@@ -16,6 +26,9 @@ async function fetchJSON(url) {
     return await response.json();
 }
 
+// ============================================
+// METROPOLITAN MUSEUM API
+// ============================================
 
 // Searches for artwork IDs in the Metropolitan Museum.
 export async function searchMetArtworks(
@@ -82,4 +95,70 @@ export async function getMetArtworks(
     }
 
     return artworks;
+}
+
+// ============================================
+// CLEVELAND MUSEUM API
+// ============================================
+
+// Searches for artworks in the Cleveland Museum.
+export async function searchClevelandArtworks(
+    query = "",
+    limit = 8,
+    offset = 0
+) {
+    const url = new URL(CLEVELAND_BASE_URL);
+
+    url.searchParams.set("has_image", "1");
+    url.searchParams.set("cc0", "1");
+    url.searchParams.set("limit", limit);
+    url.searchParams.set("skip", offset);
+
+    if (query.trim()) {
+        url.searchParams.set("q", query.trim());
+    }
+
+    const data = await fetchJSON(url);
+
+    return {
+        total: data.info?.total ?? 0,
+        artworks: data.data ?? []
+    };
+}
+
+
+// Retrieves detailed information about a single Cleveland artwork.
+export async function getClevelandArtwork(id) {
+    if (!Number.isSafeInteger(id) || id <= 0) {
+        throw new Error("Invalid artwork ID");
+    }
+
+    const url = new URL(`${CLEVELAND_BASE_URL}/${id}`);
+
+    // Works around the observed CORS issue.
+    url.searchParams.set("indent", "1");
+
+    const data = await fetchJSON(url);
+
+    if (!data.data || data.data.id !== id) {
+        throw new Error("Artwork not found");
+    }
+
+    return data.data;
+}
+
+
+// Retrieves multiple artworks from the Cleveland Museum.
+export async function getClevelandArtworks(
+    query = "",
+    limit = 8,
+    offset = 0
+) {
+    const results = await searchClevelandArtworks(
+        query,
+        limit,
+        offset
+    );
+
+    return results.artworks;
 }
