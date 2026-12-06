@@ -162,3 +162,92 @@ export async function getClevelandArtworks(
 
     return results.artworks;
 }
+
+// ============================================
+// DATA NORMALIZATION
+// ============================================
+
+// ============================================
+// DATA NORMALIZATION
+// ============================================
+
+// Converts a Metropolitan artwork into a common format.
+export function normalizeMetArtwork(artwork) {
+    return {
+        id: artwork.objectID,
+        museum: "met",
+        museumName: "Metropolitan Museum of Art",
+        title: artwork.title || "Untitled",
+        artist: artwork.artistDisplayName || "Unknown artist",
+        date: artwork.objectDate || "Unknown date",
+        year: artwork.objectBeginDate ?? null,
+        category: artwork.objectName || "Uncategorized",
+        department: artwork.department || "",
+        image: artwork.primaryImageSmall || artwork.primaryImage || "",
+        largeImage: artwork.primaryImage || artwork.primaryImageSmall || "",
+        medium: artwork.medium || "",
+        dimensions: artwork.dimensions || "",
+        culture: artwork.culture || "",
+        description: "",
+        sourceUrl: artwork.objectURL || ""
+    };
+}
+
+// Converts a Cleveland artwork into a common format.
+export function normalizeClevelandArtwork(artwork) {
+    return {
+        id: artwork.id,
+        museum: "cleveland",
+        museumName: "Cleveland Museum of Art",
+        title: artwork.title || "Untitled",
+        artist: artwork.creators
+            ?.map(creator => creator.description)
+            .filter(Boolean)
+            .join("; ") || "Unknown artist",
+        date: artwork.creation_date || "Unknown date",
+        year: artwork.creation_date_earliest ?? null,
+        category: artwork.type || "Uncategorized",
+        department: artwork.department || "",
+        image: artwork.images?.web?.url || "",
+        largeImage: artwork.images?.print?.url
+            || artwork.images?.web?.url || "",
+        medium: artwork.technique || "",
+        dimensions: artwork.measurements || "",
+        culture: Array.isArray(artwork.culture)
+            ? artwork.culture.join(", ")
+            : artwork.culture || "",
+        description: artwork.description || "",
+        sourceUrl: artwork.url || ""
+    };
+}
+
+// Retrieves and combines normalized artworks from both museums.
+export async function getCombinedArtworks(
+    query = "",
+    limit = 4,
+    offset = 0
+) {
+    const [metResult, clevelandResult] =
+        await Promise.allSettled([
+            getMetArtworks(query, limit, offset),
+            getClevelandArtworks(query, limit, offset)
+        ]);
+
+    const metArtworks = metResult.status === "fulfilled"
+        ? metResult.value.map(normalizeMetArtwork)
+        : [];
+
+    const clevelandArtworks =
+        clevelandResult.status === "fulfilled"
+            ? clevelandResult.value.map(normalizeClevelandArtwork)
+            : [];
+
+    if (
+        metResult.status === "rejected" &&
+        clevelandResult.status === "rejected"
+    ) {
+        throw new Error("Unable to retrieve museum artworks");
+    }
+
+    return [...metArtworks, ...clevelandArtworks];
+}
