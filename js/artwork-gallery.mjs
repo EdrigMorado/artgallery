@@ -85,13 +85,12 @@ export function renderGallery(artworks) {
     gallery.append(fragment);
 }
 
+// Tracks the most recent gallery request.
+let latestRequest = 0;
 
-// ============================================
-// GALLERY INITIALIZATION
-// ============================================
 
-// Loads artworks when the home page opens.
-export async function initGallery() {
+// Retrieves and displays artworks based on a search query.
+async function loadArtworks(query = "") {
     const gallery = document.querySelector("#artwork-gallery");
     const status = document.querySelector("#gallery-status");
 
@@ -99,11 +98,20 @@ export async function initGallery() {
         return;
     }
 
+    const requestId = ++latestRequest;
+
     status.textContent = "Loading artworks...";
     gallery.setAttribute("aria-busy", "true");
 
+    gallery.replaceChildren();
+
     try {
-        const artworks = await getCombinedArtworks("", 4);
+        const artworks = await getCombinedArtworks(query, 4);
+
+        // Ignores outdated responses.
+        if (requestId !== latestRequest) {
+            return;
+        }
 
         const validArtworks = artworks.filter(
             artwork => Number.isSafeInteger(artwork.id)
@@ -113,18 +121,57 @@ export async function initGallery() {
         renderGallery(validArtworks);
 
         if (validArtworks.length === 0) {
-            status.textContent = "No artworks found.";
+            status.textContent = query
+                ? `No artworks found for "${query}".`
+                : "No artworks found.";
+
             return;
         }
 
-        status.textContent =
-            `Showing ${validArtworks.length} artworks.`;
+        status.textContent = query
+            ? `Showing ${validArtworks.length} artworks for "${query}".`
+            : `Showing ${validArtworks.length} artworks.`;
 
     } catch {
-        status.textContent =
-            "Unable to load artworks. Please try again later.";
+        if (requestId === latestRequest) {
+            status.textContent =
+                "Unable to load artworks. Please try again later.";
+        }
 
     } finally {
-        gallery.setAttribute("aria-busy", "false");
+        if (requestId === latestRequest) {
+            gallery.setAttribute("aria-busy", "false");
+        }
     }
+}
+
+// Handles artwork search submissions.
+function initSearch() {
+    const form = document.querySelector("#search-form");
+    const input = document.querySelector("#search-input");
+
+    if (!form || !input) {
+        return;
+    }
+
+    form.addEventListener("submit", async event => {
+        event.preventDefault();
+
+        const query = input.value.trim();
+
+        await loadArtworks(query);
+    });
+}
+
+// Initializes the artwork gallery and search functionality.
+export async function initGallery() {
+    const gallery = document.querySelector("#artwork-gallery");
+
+    if (!gallery) {
+        return;
+    }
+
+    initSearch();
+
+    await loadArtworks();
 }
