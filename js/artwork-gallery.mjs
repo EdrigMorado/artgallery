@@ -7,6 +7,7 @@ import {getArtworksByMuseum,getCategories} from "./artwork-data.mjs";
 
 let latestRequest = 0;
 let categories = [];
+let currentArtworks = [];
 
 
 // ============================================
@@ -137,6 +138,76 @@ function getSelectedCategory() {
 
 
 // ============================================
+// ARTWORK SORTING
+// ============================================
+
+// Compares artwork years, keeping unknown dates last.
+function compareYears(a, b, ascending) {
+    const validA = Number.isFinite(a.year);
+    const validB = Number.isFinite(b.year);
+
+    if (!validA && !validB) {
+        return 0;
+    }
+
+    if (!validA) {
+        return 1;
+    }
+
+    if (!validB) {
+        return -1;
+    }
+
+    return ascending
+        ? a.year - b.year
+        : b.year - a.year;
+}
+
+// Sorts artworks without modifying their original order.
+export function sortArtworks(artworks, sortBy = "default") {
+    const sortedArtworks = [...artworks];
+
+    switch (sortBy) {
+        case "title-asc":
+            return sortedArtworks.sort(
+                (a, b) => a.title.localeCompare(b.title)
+            );
+
+        case "title-desc":
+            return sortedArtworks.sort(
+                (a, b) => b.title.localeCompare(a.title)
+            );
+
+        case "year-asc":
+            return sortedArtworks.sort(
+                (a, b) => compareYears(a, b, true)
+            );
+
+        case "year-desc":
+            return sortedArtworks.sort(
+                (a, b) => compareYears(a, b, false)
+            );
+
+        default:
+            return sortedArtworks;
+    }
+}
+
+// Applies the selected sorting option to the gallery.
+function applySorting() {
+    const sortBy =
+        document.querySelector("#sort-filter")?.value || "default";
+
+    const sortedArtworks = sortArtworks(
+        currentArtworks,
+        sortBy
+    );
+
+    renderGallery(sortedArtworks);
+}
+
+
+// ============================================
 // ARTWORK LOADING
 // ============================================
 
@@ -162,6 +233,8 @@ async function loadArtworks() {
     status.textContent = "Loading artworks...";
 
     gallery.setAttribute("aria-busy", "true");
+
+    currentArtworks = [];
     gallery.replaceChildren();
 
     try {
@@ -180,14 +253,14 @@ async function loadArtworks() {
             return;
         }
 
-        const validArtworks = artworks.filter(
+        currentArtworks = artworks.filter(
             artwork => Number.isSafeInteger(artwork.id)
                 && artwork.id > 0
         );
 
-        renderGallery(validArtworks);
+        applySorting();
 
-        if (validArtworks.length === 0) {
+        if (currentArtworks.length === 0) {
             status.textContent =
                 "No artworks match your search and filters.";
 
@@ -195,8 +268,8 @@ async function loadArtworks() {
         }
 
         status.textContent = query
-            ? `Showing ${validArtworks.length} artworks for "${query}".`
-            : `Showing ${validArtworks.length} artworks.`;
+            ? `Showing ${currentArtworks.length} artworks for "${query}".`
+            : `Showing ${currentArtworks.length} artworks.`;
 
     } catch {
         if (requestId === latestRequest) {
@@ -247,6 +320,15 @@ function initCategoryFilter() {
     });
 }
 
+// Initializes the artwork sorting control.
+function initSorting() {
+    const select = document.querySelector("#sort-filter");
+
+    select?.addEventListener("change", () => {
+        applySorting();
+    });
+}
+
 
 // ============================================
 // GALLERY INITIALIZATION
@@ -274,6 +356,7 @@ export async function initGallery() {
     initSearch();
     initMuseumFilter();
     initCategoryFilter();
+    initSorting();
 
     await loadArtworks();
 }
