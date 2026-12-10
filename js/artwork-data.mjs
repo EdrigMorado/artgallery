@@ -7,6 +7,7 @@ const MET_BASE_URL = "https://collectionapi.metmuseum.org/public/collection";
 
 const MET_SEARCH_URL = `${MET_BASE_URL}/v1.1/search`;
 const MET_OBJECTS_URL = `${MET_BASE_URL}/v1/objects`;
+const MET_SEARCH_LIMIT = 10000;
 
 // Cleveland Museum of Art API endpoint.
 const CLEVELAND_BASE_URL = "https://openaccess-api.clevelandart.org/api/artworks";
@@ -16,11 +17,17 @@ const CLEVELAND_BASE_URL = "https://openaccess-api.clevelandart.org/api/artworks
 // ============================================
 
 // Fetches and parses JSON data from an API.
-async function fetchJSON(url) {
-    const response = await fetch(url);
+async function fetchJSON(url, signal) {
+    // A stalled museum request must not leave the gallery loading forever.
+    const timeout = AbortSignal.timeout(15000);
+    const response = await fetch(url, {
+        signal: signal ? AbortSignal.any([signal, timeout]) : timeout
+    });
 
     if (!response.ok) {
-        throw new Error(`HTTP error: ${response.status}`);
+        const error = new Error(`HTTP error: ${response.status}`);
+        error.status = response.status;
+        throw error;
     }
 
     return await response.json();
@@ -35,12 +42,17 @@ export async function searchMetArtworks(
     query = "",
     limit = 8,
     offset = 0,
-    category = ""
+    category = "",
+    signal
 ) {
+    if (offset >= MET_SEARCH_LIMIT) {
+        return { total: MET_SEARCH_LIMIT, objectIDs: [] };
+    }
+
     const url = new URL(MET_SEARCH_URL);
 
     url.searchParams.set("hasImages", "true");
-    url.searchParams.set("limit", limit);
+    url.searchParams.set("limit", Math.min(limit, 500, MET_SEARCH_LIMIT - offset));
     url.searchParams.set("offset", offset);
 
     if (query.trim()) {
@@ -51,7 +63,7 @@ export async function searchMetArtworks(
         url.searchParams.set("medium", category);
     }
 
-    const data = await fetchJSON(url);
+    const data = await fetchJSON(url, signal);
 
     return {
         total: data.total ?? 0,
@@ -60,12 +72,12 @@ export async function searchMetArtworks(
 }
 
 // Retrieves detailed information about a single artwork.
-export async function getMetArtwork(id) {
+export async function getMetArtwork(id, signal) {
     if (!Number.isSafeInteger(id) || id <= 0) {
         throw new Error("Invalid artwork ID");
     }
 
-    return await fetchJSON(`${MET_OBJECTS_URL}/${id}`);
+    return await fetchJSON(`${MET_OBJECTS_URL}/${id}`, signal);
 }
 
 // Retrieves multiple artworks from the Metropolitan Museum.
@@ -104,6 +116,96 @@ export async function getMetArtworks(
 }
 
 // ============================================
+// METROPOLITAN PAGINATION
+// ============================================
+
+// Retrieves a page of valid Metropolitan artworks.
+export async function getMetArtworkPage(
+    query = "",
+    limit = 8,
+    offset = 0,
+    category = "",
+    signal
+) {
+    const artworks = [];
+    const artworkIds = new Set();
+
+    let nextOffset = offset;
+    let total = 0;
+    let hasMore = true;
+
+    while (artworks.length < limit && hasMore) {
+
+        const remaining = limit - artworks.length;
+
+        const results = await searchMetArtworks(
+            query,
+            remaining,
+            nextOffset,
+            category,
+            signal
+        );
+
+        total = results.total;
+
+        const objectIDs = results.objectIDs;
+
+        if (objectIDs.length === 0) {
+            hasMore = false;
+            break;
+        }
+
+        // Advance using consumed search results,
+        // including artworks that cannot be retrieved.
+        nextOffset += objectIDs.length;
+
+        // Retrieve artwork details concurrently.
+        const details = await Promise.allSettled(
+            objectIDs
+                .filter(id => Number.isSafeInteger(id) && id > 0)
+                .map(id => getMetArtwork(id, signal))
+        );
+
+        for (const result of details) {
+
+            if (result.status !== "fulfilled") {
+                // Missing objects can be skipped; temporary failures need a retry.
+                if (result.reason.status === 404) {
+                    continue;
+                }
+
+                throw result.reason;
+            }
+
+            const artwork = result.value;
+
+            // Only include artworks with reusable images.
+            if (
+                !Number.isSafeInteger(artwork.objectID) ||
+                artwork.objectID <= 0 ||
+                artworkIds.has(artwork.objectID) ||
+                artwork.isPublicDomain !== true ||
+                !(artwork.primaryImage || artwork.primaryImageSmall)
+            ) {
+                continue;
+            }
+
+            artworkIds.add(artwork.objectID);
+            artworks.push(normalizeMetArtwork(artwork));
+        }
+
+        hasMore = nextOffset < Math.min(total, MET_SEARCH_LIMIT);
+    }
+
+    return {
+        artworks,
+        total,
+        nextOffset,
+        hasMore
+    };
+}
+
+// ============================================
 // CLEVELAND MUSEUM API
 // ============================================
 
@@ -112,7 +214,8 @@ export async function searchClevelandArtworks(
     query = "",
     limit = 8,
     offset = 0,
-    category = ""
+    category = "",
+    signal
 ) {
     const url = new URL(CLEVELAND_BASE_URL);
 
@@ -129,7 +232,7 @@ export async function searchClevelandArtworks(
         url.searchParams.set("type", category);
     }
 
-    const data = await fetchJSON(url);
+    const data = await fetchJSON(url, signal);
 
     return {
         total: data.info?.total ?? 0,
@@ -177,6 +280,40 @@ export async function getClevelandArtworks(
 }
 
 // ============================================
+// CLEVELAND PAGINATION
+// ============================================
+
+// Retrieves a page of Cleveland artworks.
+export async function getClevelandArtworkPage(
+    query = "",
+    limit = 8,
+    offset = 0,
+    category = "",
+    signal
+) {
+    const results = await searchClevelandArtworks(
+        query,
+        limit,
+        offset,
+        category,
+        signal
+    );
+
+    const artworks = results.artworks.map(
+        normalizeClevelandArtwork
+    );
+
+    const nextOffset = offset + results.artworks.length;
+
+    return {
+        artworks,
+        total: results.total,
+        nextOffset,
+        hasMore: results.artworks.length > 0 && nextOffset < results.total
+    };
+}
+
+// ============================================
 // DATA NORMALIZATION
 // ============================================
 
@@ -189,7 +326,7 @@ export function normalizeMetArtwork(artwork) {
         title: artwork.title || "Untitled",
         artist: artwork.artistDisplayName || "Unknown artist",
         date: artwork.objectDate || "Unknown date",
-        year: artwork.objectBeginDate ?? null,
+        year: artwork.objectDate ? artwork.objectBeginDate ?? null : null,
         category: artwork.objectName || "Uncategorized",
         department: artwork.department || "",
         image: artwork.primaryImageSmall || artwork.primaryImage || "",
@@ -214,7 +351,7 @@ export function normalizeClevelandArtwork(artwork) {
             .filter(Boolean)
             .join("; ") || "Unknown artist",
         date: artwork.creation_date || "Unknown date",
-        year: artwork.creation_date_earliest ?? null,
+        year: artwork.creation_date ? artwork.creation_date_earliest ?? null : null,
         category: artwork.type || "Uncategorized",
         department: artwork.department || "",
         image: artwork.images?.web?.url || "",
