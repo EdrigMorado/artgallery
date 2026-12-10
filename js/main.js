@@ -1,6 +1,7 @@
 import { loadHeaderFooter } from "./utils.mjs";
 import { initGallery } from "./artwork-gallery.mjs";
 import { initArtworkDetails } from "./artwork-details.mjs";
+import { renderCollection } from "./collection.mjs";
 
 async function initializeApp() {
     try {
@@ -22,6 +23,10 @@ if (document.querySelector("#artwork-gallery")) {
 // Initializes the selected artwork on the details page.
 if (document.querySelector("#artwork-details")) {
     initArtworkDetails();
+}
+
+if (document.querySelector("#collection-gallery")) {
+    renderCollection();
 }
 
 initializeApp();

@@ -617,6 +617,14 @@ textarea {
     flex-direction: column;
 }
 
+.collection-card > a {
+    flex: 1;
+}
+
+.collection-card__remove {
+    margin: 0 1rem 1rem;
+}
+
 .collection-notes {
     padding: 1rem;
 
