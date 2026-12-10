@@ -34,7 +34,8 @@ async function fetchJSON(url) {
 export async function searchMetArtworks(
     query = "",
     limit = 8,
-    offset = 0
+    offset = 0,
+    category = ""
 ) {
     const url = new URL(MET_SEARCH_URL);
 
@@ -46,6 +47,10 @@ export async function searchMetArtworks(
         url.searchParams.set("q", query.trim());
     }
 
+    if (category) {
+        url.searchParams.set("medium", category);
+    }
+
     const data = await fetchJSON(url);
 
     return {
@@ -53,7 +58,6 @@ export async function searchMetArtworks(
         objectIDs: data.objectIDs ?? []
     };
 }
-
 
 // Retrieves detailed information about a single artwork.
 export async function getMetArtwork(id) {
@@ -64,17 +68,18 @@ export async function getMetArtwork(id) {
     return await fetchJSON(`${MET_OBJECTS_URL}/${id}`);
 }
 
-
-// Retrieves multiple artworks from a search.
+// Retrieves multiple artworks from the Metropolitan Museum.
 export async function getMetArtworks(
     query = "",
     limit = 8,
-    offset = 0
+    offset = 0,
+    category = ""
 ) {
     const results = await searchMetArtworks(
         query,
         limit,
-        offset
+        offset,
+        category
     );
 
     const artworks = [];
@@ -84,6 +89,7 @@ export async function getMetArtworks(
             const artwork = await getMetArtwork(id);
 
             artworks.push(artwork);
+
         } catch {
             // Keep the remaining results if an artwork fails.
             continue;
@@ -105,7 +111,8 @@ export async function getMetArtworks(
 export async function searchClevelandArtworks(
     query = "",
     limit = 8,
-    offset = 0
+    offset = 0,
+    category = ""
 ) {
     const url = new URL(CLEVELAND_BASE_URL);
 
@@ -116,6 +123,10 @@ export async function searchClevelandArtworks(
 
     if (query.trim()) {
         url.searchParams.set("q", query.trim());
+    }
+
+    if (category) {
+        url.searchParams.set("type", category);
     }
 
     const data = await fetchJSON(url);
@@ -148,16 +159,18 @@ export async function getClevelandArtwork(id) {
 }
 
 
-// Retrieves multiple artworks from the Cleveland Museum.
+// Retrieves multiple artworks from Cleveland.
 export async function getClevelandArtworks(
     query = "",
     limit = 8,
-    offset = 0
+    offset = 0,
+    category = ""
 ) {
     const results = await searchClevelandArtworks(
         query,
         limit,
-        offset
+        offset,
+        category
     );
 
     return results.artworks;
@@ -221,12 +234,24 @@ export function normalizeClevelandArtwork(artwork) {
 export async function getCombinedArtworks(
     query = "",
     limit = 4,
-    offset = 0
+    offset = 0,
+    category = { met: "", cleveland: "" }
 ) {
     const [metResult, clevelandResult] =
         await Promise.allSettled([
-            getMetArtworks(query, limit, offset),
-            getClevelandArtworks(query, limit, offset)
+            getMetArtworks(
+                query,
+                limit,
+                offset,
+                category.met
+            ),
+
+            getClevelandArtworks(
+                query,
+                limit,
+                offset,
+                category.cleveland
+            )
         ]);
 
     const metArtworks = metResult.status === "fulfilled"
@@ -248,19 +273,21 @@ export async function getCombinedArtworks(
     return [...metArtworks, ...clevelandArtworks];
 }
 
-// Retrieves normalized artworks from the selected museum.
+// Retrieves artworks using the selected museum and category.
 export async function getArtworksByMuseum(
     museum = "all",
     query = "",
     limit = 4,
-    offset = 0
+    offset = 0,
+    category = { met: "", cleveland: "" }
 ) {
     switch (museum) {
         case "met": {
             const artworks = await getMetArtworks(
                 query,
                 limit,
-                offset
+                offset,
+                category.met
             );
 
             return artworks.map(normalizeMetArtwork);
@@ -270,16 +297,32 @@ export async function getArtworksByMuseum(
             const artworks = await getClevelandArtworks(
                 query,
                 limit,
-                offset
+                offset,
+                category.cleveland
             );
 
             return artworks.map(normalizeClevelandArtwork);
         }
 
         case "all":
-            return getCombinedArtworks(query, limit, offset);
+            return getCombinedArtworks(
+                query,
+                limit,
+                offset,
+                category
+            );
 
         default:
             throw new Error("Invalid museum selection");
     }
+}
+
+// Loads the available artwork categories.
+export async function getCategories() {
+    const url = new URL(
+        "../data/categories.json",
+        import.meta.url
+    );
+
+    return fetchJSON(url);
 }

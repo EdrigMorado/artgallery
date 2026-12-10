@@ -1,4 +1,13 @@
-import { getArtworksByMuseum } from "./artwork-data.mjs";
+import {getArtworksByMuseum,getCategories} from "./artwork-data.mjs";
+
+
+// ============================================
+// GALLERY STATE
+// ============================================
+
+let latestRequest = 0;
+let categories = [];
+
 
 // ============================================
 // ARTWORK CARD
@@ -18,20 +27,18 @@ function createArtworkCard(artwork) {
 
     link.href = `artwork.html?${params}`;
 
-    // Artwork image.
     const image = document.createElement("img");
 
-    image.src = artwork.image || "images/placeholder.svg";
     image.alt = artwork.title;
     image.loading = "lazy";
     image.decoding = "async";
 
-    // Uses a placeholder if the image fails to load.
     image.addEventListener("error", () => {
         image.src = "images/placeholder.svg";
     }, { once: true });
 
-    // Artwork information.
+    image.src = artwork.image || "images/placeholder.svg";
+
     const info = document.createElement("div");
     info.classList.add("artwork-card__info");
 
@@ -50,13 +57,13 @@ function createArtworkCard(artwork) {
     museum.classList.add("artwork-card__museum");
     museum.textContent = artwork.museumName;
 
-    // Assembles the card.
     info.append(title, artist, date, museum);
     link.append(image, info);
     card.append(link);
 
     return card;
 }
+
 
 // ============================================
 // GALLERY RENDERING
@@ -83,11 +90,58 @@ export function renderGallery(artworks) {
     gallery.append(fragment);
 }
 
-// Tracks the most recent gallery request.
-let latestRequest = 0;
 
-// Retrieves artworks based on the search and museum filter.
-async function loadArtworks(query = "", museum = "all") {
+// ============================================
+// CATEGORY FILTER
+// ============================================
+
+// Loads and renders the available categories.
+async function initCategories() {
+    const select = document.querySelector("#category-filter");
+
+    if (!select) {
+        return;
+    }
+
+    categories = await getCategories();
+
+    select.replaceChildren();
+
+    categories.forEach(category => {
+        const option = document.createElement("option");
+
+        option.value = category.id;
+        option.textContent = category.name;
+
+        select.append(option);
+    });
+
+    select.value = "all";
+}
+
+
+// Returns the currently selected category configuration.
+function getSelectedCategory() {
+    const selectedId =
+        document.querySelector("#category-filter")?.value || "all";
+
+    return categories.find(
+        category => category.id === selectedId
+    ) || {
+        id: "all",
+        name: "All Categories",
+        met: "",
+        cleveland: ""
+    };
+}
+
+
+// ============================================
+// ARTWORK LOADING
+// ============================================
+
+// Retrieves artworks using the active search and filters.
+async function loadArtworks() {
     const gallery = document.querySelector("#artwork-gallery");
     const status = document.querySelector("#gallery-status");
 
@@ -95,11 +149,19 @@ async function loadArtworks(query = "", museum = "all") {
         return;
     }
 
+    const query =
+        document.querySelector("#search-input")?.value.trim() || "";
+
+    const museum =
+        document.querySelector("#museum-filter")?.value || "all";
+
+    const category = getSelectedCategory();
+
     const requestId = ++latestRequest;
 
     status.textContent = "Loading artworks...";
-    gallery.setAttribute("aria-busy", "true");
 
+    gallery.setAttribute("aria-busy", "true");
     gallery.replaceChildren();
 
     try {
@@ -108,7 +170,9 @@ async function loadArtworks(query = "", museum = "all") {
         const artworks = await getArtworksByMuseum(
             museum,
             query,
-            limit
+            limit,
+            0,
+            category
         );
 
         // Ignores outdated responses.
@@ -124,9 +188,8 @@ async function loadArtworks(query = "", museum = "all") {
         renderGallery(validArtworks);
 
         if (validArtworks.length === 0) {
-            status.textContent = query
-                ? `No artworks found for "${query}".`
-                : "No artworks found.";
+            status.textContent =
+                "No artworks match your search and filters.";
 
             return;
         }
@@ -148,27 +211,48 @@ async function loadArtworks(query = "", museum = "all") {
     }
 }
 
-// Handles artwork search submissions.
+
+// ============================================
+// SEARCH AND FILTER EVENTS
+// ============================================
+
+// Initializes the search form.
 function initSearch() {
     const form = document.querySelector("#search-form");
-    const input = document.querySelector("#search-input");
-    const museumFilter = document.querySelector("#museum-filter");
 
-    if (!form || !input || !museumFilter) {
-        return;
-    }
-
-    form.addEventListener("submit", async event => {
+    form?.addEventListener("submit", event => {
         event.preventDefault();
 
-        const query = input.value.trim();
-        const museum = museumFilter.value;
-
-        await loadArtworks(query, museum);
+        loadArtworks();
     });
 }
 
-// Initializes the gallery, search and museum filter.
+
+// Initializes the museum filter.
+function initMuseumFilter() {
+    const select = document.querySelector("#museum-filter");
+
+    select?.addEventListener("change", () => {
+        loadArtworks();
+    });
+}
+
+
+// Initializes the category filter.
+function initCategoryFilter() {
+    const select = document.querySelector("#category-filter");
+
+    select?.addEventListener("change", () => {
+        loadArtworks();
+    });
+}
+
+
+// ============================================
+// GALLERY INITIALIZATION
+// ============================================
+
+// Initializes the gallery and interactive controls.
 export async function initGallery() {
     const gallery = document.querySelector("#artwork-gallery");
 
@@ -176,31 +260,20 @@ export async function initGallery() {
         return;
     }
 
-    initSearch();
-    initMuseumFilter();
+    try {
+        await initCategories();
 
-    const museum =
-        document.querySelector("#museum-filter")?.value || "all";
+    } catch {
+        const select = document.querySelector("#category-filter");
 
-    const query =
-        document.querySelector("#search-input")?.value.trim() || "";
-
-    await loadArtworks(query, museum);
-}
-
-// Handles changes to the museum filter.
-function initMuseumFilter() {
-    const museumFilter = document.querySelector("#museum-filter");
-    const input = document.querySelector("#search-input");
-
-    if (!museumFilter || !input) {
-        return;
+        if (select) {
+            select.disabled = true;
+        }
     }
 
-    museumFilter.addEventListener("change", async () => {
-        const museum = museumFilter.value;
-        const query = input.value.trim();
+    initSearch();
+    initMuseumFilter();
+    initCategoryFilter();
 
-        await loadArtworks(query, museum);
-    });
+    await loadArtworks();
 }

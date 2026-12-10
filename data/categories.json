@@ -1,1 +1,44 @@
-[]
+[
+    {
+        "id": "all",
+        "name": "All Categories",
+        "met": "",
+        "cleveland": ""
+    },
+    {
+        "id": "paintings",
+        "name": "Paintings",
+        "met": "Paintings",
+        "cleveland": "Painting"
+    },
+    {
+        "id": "sculptures",
+        "name": "Sculptures",
+        "met": "Sculpture",
+        "cleveland": "Sculpture"
+    },
+    {
+        "id": "drawings",
+        "name": "Drawings",
+        "met": "Drawings",
+        "cleveland": "Drawing"
+    },
+    {
+        "id": "prints",
+        "name": "Prints",
+        "met": "Prints",
+        "cleveland": "Print"
+    },
+    {
+        "id": "photographs",
+        "name": "Photographs",
+        "met": "Photographs",
+        "cleveland": "Photograph"
+    },
+    {
+        "id": "textiles",
+        "name": "Textiles",
+        "met": "Textiles",
+        "cleveland": "Textile"
+    }
+]
