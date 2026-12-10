@@ -3,6 +3,7 @@ import {
     getClevelandArtworkPage,
     getCategories
 } from "./artwork-data.mjs";
+import { openImagePreview } from "./image-preview.mjs";
 
 
 // ============================================
@@ -56,6 +57,12 @@ function createArtworkCard(artwork) {
 
     link.href = `artwork.html?${params}`;
 
+    const previewButton = document.createElement("button");
+    previewButton.type = "button";
+    previewButton.classList.add("artwork-card__preview");
+    previewButton.setAttribute("aria-label", `Preview image of ${artwork.title}`);
+    previewButton.addEventListener("click", () => openImagePreview(artwork));
+
     const image = document.createElement("img");
 
     image.alt = artwork.title;
@@ -87,8 +94,9 @@ function createArtworkCard(artwork) {
     museum.textContent = artwork.museumName;
 
     info.append(title, artist, date, museum);
-    link.append(image, info);
-    card.append(link);
+    previewButton.append(image);
+    link.append(info);
+    card.append(previewButton, link);
 
     return card;
 }

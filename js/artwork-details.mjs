@@ -4,6 +4,7 @@ import {
     normalizeMetArtwork,
     normalizeClevelandArtwork
 } from "./artwork-data.mjs";
+import { openImagePreview } from "./image-preview.mjs";
 
 // ============================================
 // ARTWORK DETAILS
@@ -48,7 +49,13 @@ function renderArtworkDetails(artwork) {
         image.src = "./images/placeholder.svg";
     }, { once: true });
     image.src = artwork.largeImage || artwork.image || "./images/placeholder.svg";
-    imagePanel.append(image);
+    const previewButton = document.createElement("button");
+    previewButton.type = "button";
+    previewButton.classList.add("artwork-image-panel__preview");
+    previewButton.setAttribute("aria-label", `Preview image of ${artwork.title}`);
+    previewButton.addEventListener("click", () => openImagePreview(artwork));
+    previewButton.append(image);
+    imagePanel.append(previewButton);
 
     const information = document.createElement("div");
     information.classList.add("artwork-information");
