@@ -92,9 +92,9 @@ function createArtworkCard(artwork) {
 
     const museum = document.createElement("p");
     museum.classList.add("artwork-card__museum");
-    museum.textContent = artwork.museumName;
+    museum.textContent = `Museum: ${artwork.museumName}`;
 
-    info.append(title, artist, date, museum);
+    info.append(title, museum, artist, date);
     previewButton.append(image);
     link.append(info);
     card.append(previewButton, link);

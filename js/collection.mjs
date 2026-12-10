@@ -81,12 +81,13 @@ function createCollectionCard(artwork, status) {
 
     const museum = document.createElement("p");
     museum.classList.add("artwork-card__museum");
-    museum.textContent = artwork.museumName ||
+    const museumName = artwork.museumName ||
         (artwork.museum === "met"
             ? "Metropolitan Museum of Art"
             : "Cleveland Museum of Art");
+    museum.textContent = `Museum: ${museumName}`;
 
-    information.append(title, artist, date, museum);
+    information.append(title, museum, artist, date);
     link.append(image, information);
 
     const removeButton = document.createElement("button");
