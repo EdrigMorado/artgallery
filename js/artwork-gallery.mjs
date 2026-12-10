@@ -4,6 +4,7 @@ import {
     getCategories
 } from "./artwork-data.mjs";
 import { openImagePreview } from "./image-preview.mjs";
+import { createFavoriteButton } from "./collection.mjs";
 
 
 // ============================================
@@ -97,6 +98,7 @@ function createArtworkCard(artwork) {
     previewButton.append(image);
     link.append(info);
     card.append(previewButton, link);
+    card.append(createFavoriteButton(artwork, document.querySelector("#favorite-status")));
 
     return card;
 }

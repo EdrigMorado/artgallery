@@ -5,6 +5,7 @@ import {
     normalizeClevelandArtwork
 } from "./artwork-data.mjs";
 import { openImagePreview } from "./image-preview.mjs";
+import { createFavoriteButton } from "./collection.mjs";
 
 // ============================================
 // ARTWORK DETAILS
@@ -56,6 +57,7 @@ function renderArtworkDetails(artwork) {
     previewButton.addEventListener("click", () => openImagePreview(artwork));
     previewButton.append(image);
     imagePanel.append(previewButton);
+    imagePanel.append(createFavoriteButton(artwork, document.querySelector("#favorite-status")));
 
     const information = document.createElement("div");
     information.classList.add("artwork-information");

@@ -419,6 +419,21 @@ textarea {
     font-size: 1.4rem;
 
     box-shadow: var(--shadow-small);
+    z-index: 1;
+}
+
+.artwork-image-panel .favorite-button {
+    position: static;
+    width: auto;
+    height: auto;
+    min-height: 44px;
+    margin-top: 1rem;
+    padding: 0.5rem 1rem;
+    border-radius: var(--radius-small);
+}
+
+.favorite-status:empty {
+    display: none;
 }
 
 .favorite-button:hover:not(:disabled),
