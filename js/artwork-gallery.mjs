@@ -1,5 +1,4 @@
-import { getCombinedArtworks } from "./artwork-data.mjs";
-
+import { getArtworksByMuseum } from "./artwork-data.mjs";
 
 // ============================================
 // ARTWORK CARD
@@ -59,7 +58,6 @@ function createArtworkCard(artwork) {
     return card;
 }
 
-
 // ============================================
 // GALLERY RENDERING
 // ============================================
@@ -88,9 +86,8 @@ export function renderGallery(artworks) {
 // Tracks the most recent gallery request.
 let latestRequest = 0;
 
-
-// Retrieves and displays artworks based on a search query.
-async function loadArtworks(query = "") {
+// Retrieves artworks based on the search and museum filter.
+async function loadArtworks(query = "", museum = "all") {
     const gallery = document.querySelector("#artwork-gallery");
     const status = document.querySelector("#gallery-status");
 
@@ -106,7 +103,13 @@ async function loadArtworks(query = "") {
     gallery.replaceChildren();
 
     try {
-        const artworks = await getCombinedArtworks(query, 4);
+        const limit = museum === "all" ? 4 : 8;
+
+        const artworks = await getArtworksByMuseum(
+            museum,
+            query,
+            limit
+        );
 
         // Ignores outdated responses.
         if (requestId !== latestRequest) {
@@ -149,8 +152,9 @@ async function loadArtworks(query = "") {
 function initSearch() {
     const form = document.querySelector("#search-form");
     const input = document.querySelector("#search-input");
+    const museumFilter = document.querySelector("#museum-filter");
 
-    if (!form || !input) {
+    if (!form || !input || !museumFilter) {
         return;
     }
 
@@ -158,12 +162,13 @@ function initSearch() {
         event.preventDefault();
 
         const query = input.value.trim();
+        const museum = museumFilter.value;
 
-        await loadArtworks(query);
+        await loadArtworks(query, museum);
     });
 }
 
-// Initializes the artwork gallery and search functionality.
+// Initializes the gallery, search and museum filter.
 export async function initGallery() {
     const gallery = document.querySelector("#artwork-gallery");
 
@@ -172,6 +177,30 @@ export async function initGallery() {
     }
 
     initSearch();
+    initMuseumFilter();
 
-    await loadArtworks();
+    const museum =
+        document.querySelector("#museum-filter")?.value || "all";
+
+    const query =
+        document.querySelector("#search-input")?.value.trim() || "";
+
+    await loadArtworks(query, museum);
+}
+
+// Handles changes to the museum filter.
+function initMuseumFilter() {
+    const museumFilter = document.querySelector("#museum-filter");
+    const input = document.querySelector("#search-input");
+
+    if (!museumFilter || !input) {
+        return;
+    }
+
+    museumFilter.addEventListener("change", async () => {
+        const museum = museumFilter.value;
+        const query = input.value.trim();
+
+        await loadArtworks(query, museum);
+    });
 }

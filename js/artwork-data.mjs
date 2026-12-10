@@ -167,10 +167,6 @@ export async function getClevelandArtworks(
 // DATA NORMALIZATION
 // ============================================
 
-// ============================================
-// DATA NORMALIZATION
-// ============================================
-
 // Converts a Metropolitan artwork into a common format.
 export function normalizeMetArtwork(artwork) {
     return {
@@ -250,4 +246,40 @@ export async function getCombinedArtworks(
     }
 
     return [...metArtworks, ...clevelandArtworks];
+}
+
+// Retrieves normalized artworks from the selected museum.
+export async function getArtworksByMuseum(
+    museum = "all",
+    query = "",
+    limit = 4,
+    offset = 0
+) {
+    switch (museum) {
+        case "met": {
+            const artworks = await getMetArtworks(
+                query,
+                limit,
+                offset
+            );
+
+            return artworks.map(normalizeMetArtwork);
+        }
+
+        case "cleveland": {
+            const artworks = await getClevelandArtworks(
+                query,
+                limit,
+                offset
+            );
+
+            return artworks.map(normalizeClevelandArtwork);
+        }
+
+        case "all":
+            return getCombinedArtworks(query, limit, offset);
+
+        default:
+            throw new Error("Invalid museum selection");
+    }
 }
